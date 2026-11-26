@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusTransit | Smart Bus Pass Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #05070e;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(99, 102, 241, 0.16), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.10), transparent 35%),
+        radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.10), transparent 40%);
+      background-attachment: fixed;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+    .glass {
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.75) 100%);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.7);
+    }
+    .grid-bg {
+      background-size: 36px 36px;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlide 0.35s ease-out forwards; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen grid-bg selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 hidden items-center gap-3 px-4 py-3 rounded-xl glass shadow-2xl text-sm font-medium transition-all">
+    <span id="toastDot" class="w-2.5 h-2.5 rounded-full"></span>
+    <span id="toastText"></span>
+  </div>
+
+  <!-- Top Navbar -->
+  <nav class="sticky top-0 z-40 border-b border-white/10 bg-[#05070e]/75 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-5 h-16 flex justify-between items-center">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 10h16M5 18h14a2 2 0 002-2V7a3 3 0 00-3-3H6a3 3 0 00-3 3v9a2 2 0 002 2zm2 0v2m10-2v2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight bg-gradient-to-r from-white via-indigo-100 to-indigo-300 bg-clip-text text-transparent leading-none">CampusTransit</h1>
+          <p class="text-[11px] text-slate-400 tracking-wide mt-0.5">SMART COMMUTER PASS SYSTEM</p>
+        </div>
+      </div>
+
+      <div id="userBar" class="hidden flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="userInfo" class="text-xs font-medium text-slate-200"></span>
+        </div>
+        <button onclick="logout()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-5 py-10">
+
+    <!-- AUTH VIEW -->
+    <div id="loginBox" class="max-w-md mx-auto mt-6 animate-in">
+      <div class="text-center mb-8">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 mb-4">
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+          Live Seat Tracking & QR Verification
+        </span>
+        <h2 class="text-3xl font-extrabold tracking-tight text-white">Your Campus Ride,<br/><span class="bg-gradient-to-r from-indigo-400 via-violet-400 to-emerald-400 bg-clip-text text-transparent">Digitized.</span></h2>
+        <p class="text-sm text-slate-400 mt-2">Apply for commuter routes, track live bus capacity, and board with an instant QR pass.</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-7">
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/70 border border-white/5 mb-6">
+          <button id="tabLogin" onclick="switchAuthMode('login')" class="py-2 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow-md shadow-indigo-600/30">Sign In</button>
+          <button id="tabReg" onclick="switchAuthMode('register')" class="py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">New Student</button>
+        </div>
+
+        <div class="space-y-4">
+          <div id="regNameWrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Full Name</label>
+            <input id="regName" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" placeholder="e.g. Kabir Verma" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">University Email</label>
+            <input id="email" type="email" value="alex@campus.edu" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" placeholder="you@campus.edu" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+            <input id="password" type="password" value="password123" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" placeholder="••••••••" />
+          </div>
+
+          <button id="authSubmitBtn" onclick="submitAuth()" class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-lg shadow-indigo-600/25 transition active:scale-[0.99]">
+            Sign In to Portal
+          </button>
+        </div>
+
+        <!-- Quick Demo Fillers -->
+        <div id="demoHint" class="mt-6 pt-5 border-t border-white/10">
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-2.5 text-center">Quick Demo Access</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="fillDemo('alex@campus.edu')" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 transition flex items-center justify-center gap-1.5">
+              <span>🎓</span> Student Demo
+            </button>
+            <button onclick="fillDemo('admin@campus.edu')" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 transition flex items-center justify-center gap-1.5">
+              <span>🛡️</span> Admin Demo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENT VIEW -->
+    <div id="studentView" class="hidden space-y-8 animate-in">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-indigo-400">Student Commuter Hub</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Manage Your Bus Pass</h2>
+        </div>
+        <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl glass text-xs text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          Real-time PostgreSQL seat allocation active
+        </div>
+      </div>
+
+      <!-- Apply Card -->
+      <div class="glass-card rounded-2xl p-6 sm:p-7">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-bold text-sm">1</div>
+          <div>
+            <h3 class="text-base font-bold text-white">Apply for Commuter Seat Allocation</h3>
+            <p class="text-xs text-slate-400">Select your route, pickup point, and upload your student ID proof.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Bus Route</label>
+            <select id="routeSelect" onchange="filterStops()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Boarding Stop</label>
+            <select id="stopSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Student ID Proof (Optional)</label>
+            <input id="idFile" type="file" class="w-full px-3 py-2 text-xs text-slate-300 bg-slate-950/80 border border-white/10 rounded-xl file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="mt-5 flex justify-end">
+          <button onclick="applyPass()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg shadow-emerald-600/20 transition active:scale-[0.99]">
+            Request Seat Allocation →
+          </button>
+        </div>
+      </div>
+
+      <!-- Passes Grid -->
+      <div>
+        <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <span>My Digital Transit Passes</span>
+        </h3>
+        <div id="studentPasses" class="grid md:grid-cols-2 gap-5"></div>
+      </div>
+    </div>
+
+    <!-- ADMIN VIEW -->
+    <div id="adminView" class="hidden space-y-7 animate-in">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-widest text-violet-400">Transport Command Center</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Fleet & Pass Operations</h2>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div id="adminStats" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+      <!-- Occupancy + Verifier -->
+      <div class="grid lg:grid-cols-2 gap-6">
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-base font-bold text-white">Live Route Occupancy</h3>
+            <span class="text-[11px] font-mono-code px-2.5 py-1 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/20">SQL VIEW</span>
+          </div>
+          <div id="occupancyList" class="space-y-4"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-white">Boarding Gate Verifier</h3>
+              <span class="text-[11px] font-mono-code px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">LIVE CHECK</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">Enter a student's token or click any green <span class="text-emerald-400 font-mono-code">PASS-...</span> badge below to validate and record boarding.</p>
+            <div class="flex gap-2.5">
+              <input id="verifyToken" placeholder="e.g. PASS-R101-8892" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-sm font-mono-code text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+              <button onclick="verifyBoarding()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-lg shadow-indigo-600/25 transition">
+                Verify
+              </button>
+            </div>
+          </div>
+          <div id="verifyMsgBox" class="hidden mt-4 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Applications Table -->
+      <div class="glass-card rounded-2xl p-6">
+        <h3 class="text-base font-bold text-white mb-4">Pass Applications & Management</h3>
+        <div id="adminPasses" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Audit Logs -->
+      <div class="glass-card rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-white">Recent Boarding Audit Logs</h3>
+          <span class="text-xs text-slate-400">Latest 10 scans</span>
+        </div>
+        <div id="boardingLogs" class="space-y-2"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    let token = localStorage.getItem('token'), role = localStorage.getItem('role'), allStops = [], authMode = 'login';
+    if (token) initApp();
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      const dot = document.getElementById('toastDot');
+      const txt = document.getElementById('toastText');
+      dot.className = `w-2.5 h-2.5 rounded-full ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+      txt.innerText = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 3500);
+    }
+
+    function fillDemo(demoEmail) {
+      switchAuthMode('login');
+      email.value = demoEmail;
+      password.value = 'password123';
+      showToast(`Filled ${demoEmail.includes('admin') ? 'Admin' : 'Student'} demo credentials`);
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === 'register';
+      regNameWrap.classList.toggle('hidden', !isReg);
+      demoHint.classList.toggle('hidden', isReg);
+      tabLogin.className = `py-2 rounded-lg text-xs font-bold transition ${!isReg ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' : 'text-slate-400 hover:text-white'}`;
+      tabReg.className = `py-2 rounded-lg text-xs font-bold transition ${isReg ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' : 'text-slate-400 hover:text-white'}`;
+      authSubmitBtn.innerText = isReg ? 'Create Student Account' : 'Sign In to Portal';
+      if (isReg) { email.value = ''; password.value = ''; }
+      else { email.value = 'alex@campus.edu'; password.value = 'password123'; }
+    }
+
+    async function submitAuth() {
+      const endpoint = authMode === 'register' ? '/api/register' : '/api/login';
+      const payload = authMode === 'register'
+        ? { name: regName.value, email: email.value, password: password.value }
+        : { email: email.value, password: password.value };
+      const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || 'Authentication failed', true);
+      localStorage.setItem('token', data.token); localStorage.setItem('role', data.role); localStorage.setItem('name', data.name);
+      token = data.token; role = data.role;
+      showToast(`Welcome, ${data.name}!`);
+      initApp();
+    }
+
+    function logout() { localStorage.clear(); location.reload(); }
+
+    function statusBadge(status) {
+      if (status === 'ACTIVE') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>ACTIVE</span>`;
+      if (status === 'PENDING') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>PENDING</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>REVOKED</span>`;
+    }
+
+    async function initApp() {
+      loginBox.classList.add('hidden'); userBar.classList.remove('hidden');
+      userInfo.innerText = `${localStorage.getItem('name')} · ${role}`;
+      const headers = { Authorization: `Bearer ${token}` };
+      const rData = await (await fetch('/api/routes', { headers })).json();
+      allStops = rData.stops;
+
+      if (role === 'STUDENT') {
+        studentView.classList.remove('hidden');
+        routeSelect.innerHTML = rData.routes.map(r => `<option value="${r.route_id}">${r.route_number}: ${r.origin} (${r.available_seats} seats left)</option>`).join('');
+        filterStops(); loadPasses();
+      } else {
+        adminView.classList.remove('hidden');
+        occupancyList.innerHTML = rData.routes.map(r => {
+          const pct = Math.min(100, Math.round((r.active_seats / r.max_seat_capacity) * 100));
+          return `
+          <div class="p-3.5 rounded-xl bg-slate-950/50 border border-white/5">
+            <div class="flex justify-between items-center text-sm mb-2">
+              <div>
+                <span class="font-bold text-white">${r.route_number}</span>
+                <span class="text-slate-400 text-xs ml-1.5">${r.origin}</span>
+              </div>
+              <span class="font-mono-code text-xs font-semibold text-indigo-300">${r.active_seats} / ${r.max_seat_capacity} seats</span>
+            </div>
+            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div class="bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 h-2 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+        loadPasses(rData.routes.length);
+        loadBoardingLogs();
+      }
+    }
+
+    function filterStops() {
+      const rid = parseInt(routeSelect.value);
+      stopSelect.innerHTML = allStops.filter(s => s.route_id === rid).map(s => `<option value="${s.id}">${s.stop_name} (${s.pickup_time})</option>`).join('');
+    }
+
+    async function applyPass() {
+      const fd = new FormData();
+      fd.append('route_id', routeSelect.value); fd.append('stop_id', stopSelect.value);
+      if (idFile.files[0]) fd.append('idProof', idFile.files[0]);
+      const res = await fetch('/api/passes/apply', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+      const data = await res.json();
+      showToast(data.message || data.error, !res.ok);
+      initApp();
+    }
+
+    async function loadPasses(totalRoutes = 0) {
+      const passes = await (await fetch('/api/passes', { headers: { Authorization: `Bearer ${token}` } })).json();
+      if (role === 'STUDENT') {
+        studentPasses.innerHTML = passes.length ? passes.map(p => `
+          <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between">
+            <div class="h-1.5 bg-gradient-to-r ${p.status === 'ACTIVE' ? 'from-emerald-400 via-teal-400 to-indigo-500' : p.status === 'PENDING' ? 'from-amber-400 to-orange-500' : 'from-rose-500 to-pink-600'}"></div>
+            <div class="p-5 flex justify-between items-center gap-4">
+              <div class="space-y-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono-code text-xs font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">${p.route_number}</span>
+                  ${statusBadge(p.status)}
+                </div>
+                <p class="text-lg font-extrabold text-white leading-tight">${p.stop_name}</p>
+                <p class="text-xs text-slate-400">Valid through <span class="text-slate-200 font-medium">${new Date(p.valid_until).toLocaleDateString()}</span></p>
+                ${p.pass_token ? `<div class="pt-1"><span class="font-mono-code text-xs px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">${p.pass_token}</span></div>` : '<p class="text-xs text-amber-300/80">Awaiting transport admin approval</p>'}
+              </div>
+              <div class="shrink-0">
+                ${p.pass_token ? `<div id="qr-${p.id}" class="bg-white p-2 rounded-xl shadow-lg"></div>` : `<div class="w-20 h-20 rounded-xl bg-slate-900/80 border border-dashed border-slate-700 flex items-center justify-center text-[10px] text-slate-500 text-center px-2">QR Ready<br/>On Approval</div>`}
+              </div>
+            </div>
+          </div>`).join('') : '<div class="glass-card rounded-2xl p-8 text-center text-sm text-slate-400 md:col-span-2">No bus passes yet. Choose your route above to request seat allocation.</div>';
+
+        passes.forEach(p => { if (p.pass_token) new QRCode(document.getElementById(`qr-${p.id}`), { text: p.pass_token, width: 76, height: 76 }); });
+      } else {
+        const activeCount = passes.filter(p => p.status === 'ACTIVE').length;
+        const pendingCount = passes.filter(p => p.status === 'PENDING').length;
+        adminStats.innerHTML = `
+          <div class="glass-card rounded-2xl p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Routes</p>
+            <p class="text-3xl font-extrabold text-white mt-1">${totalRoutes}</p>
+          </div>
+          <div class="glass-card rounded-2xl p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Passes</p>
+            <p class="text-3xl font-extrabold text-emerald-400 mt-1">${activeCount}</p>
+          </div>
+          <div class="glass-card rounded-2xl p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Pending Approvals</p>
+            <p class="text-3xl font-extrabold text-amber-400 mt-1">${pendingCount}</p>
+          </div>
+        `;
+
+        adminPasses.innerHTML = passes.map(p => `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/50 hover:bg-slate-950/80 border border-white/5 p-3.5 rounded-xl transition">
+            <div class="flex flex-wrap items-center gap-2.5 text-sm">
+              <span class="font-bold text-white">${p.student_name}</span>
+              <span class="text-xs text-slate-400">${p.route_number} · ${p.stop_name}</span>
+              ${statusBadge(p.status)}
+              ${p.pass_token ? `<code onclick="selectToken('${p.pass_token}')" title="Click to verify" class="cursor-pointer font-mono-code text-xs text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 px-2 py-0.5 rounded-md transition">${p.pass_token}</code>` : ''}
+              ${p.proof_blob_url ? `<a href="${p.proof_blob_url}" target="_blank" class="text-xs text-indigo-400 hover:text-indigo-300 underline underline-offset-2">View ID</a>` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              ${p.status !== 'ACTIVE' ? `<button onclick="setStatus(${p.id}, 'ACTIVE')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">Approve</button>` : ''}
+              ${p.status !== 'REVOKED' ? `<button onclick="setStatus(${p.id}, 'REVOKED')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">Revoke</button>` : ''}
+            </div>
+          </div>`).join('');
+      }
+    }
+
+    function selectToken(tok) {
+      verifyToken.value = tok;
+      showToast(`Loaded ${tok} into verifier`);
+    }
+
+    async function loadBoardingLogs() {
+      const logs = await (await fetch('/api/boarding-logs', { headers: { Authorization: `Bearer ${token}` } })).json();
+      boardingLogs.innerHTML = logs.length ? logs.map(l => `
+        <div class="flex flex-wrap justify-between items-center gap-2 bg-slate-950/45 px-4 py-2.5 rounded-xl border border-white/5 text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="font-bold text-slate-100">${l.student_name}</span>
+            <span class="text-slate-400">${l.route_number}</span>
+            <code class="font-mono-code text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded">${l.pass_token}</code>
+          </div>
+          <span class="text-slate-400 font-mono-code">${new Date(l.boarding_timestamp).toLocaleString()}</span>
+        </div>`).join('') : '<p class="text-xs text-slate-500 py-2">No boarding scans recorded yet.</p>';
+    }
+
+    async function setStatus(id, status) {
+      const res = await fetch(`/api/passes/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status }) });
+      const data = await res.json();
+      showToast(data.message || data.error, !res.ok);
+      initApp();
+    }
+
+    async function verifyBoarding() {
+      const res = await fetch('/api/passes/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ pass_token: verifyToken.value.trim() }) });
+      const data = await res.json();
+      verifyMsgBox.classList.remove('hidden');
+      if (res.ok) {
+        verifyMsgBox.className = 'mt-4 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        verifyMsgBox.innerText = '✓ ' + data.message;
+        loadBoardingLogs();
+      } else {
+        verifyMsgBox.className = 'mt-4 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2 bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        verifyMsgBox.innerText = '✕ ' + (data.error || 'Verification failed');
+      }
+    }
+  </script>
+</body>
+</html>
